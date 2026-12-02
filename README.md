@@ -21,8 +21,11 @@ network requests after the page has loaded.
   preview never turns into a black rectangle.
 - **Autosave:** the selected example and the edited source are stored in `localStorage` and
   restored on reload.
-- **Resizable IDE layout:** drag the library, preview and diagnostics separators. Panel sizes are
-  persisted too.
+- **Shadertoy-style workspace:** the preview is pinned to the left at a fixed size while the editor
+  and diagnostics fill the right side. Open the shader library with the **Library** button in the
+  top-left corner and close it with the **×**, a click on the dimmed area or `Esc`. The library
+  overlays the workspace, so opening it never resizes the preview.
+- **Resizable diagnostics:** drag the separator above the problems panel; its height is persisted.
 - **Pause / resume**, live time, resolution and FPS readouts.
 - **Works offline** after the page has loaded: no CDN fonts, scripts or styles.
 - Graceful messages when WebGPU is unavailable or the adapter/device cannot be created.
@@ -97,10 +100,12 @@ To deploy anywhere else, run `trunk build --release` and upload the contents of 
 | `Ctrl+Enter` / `Cmd+Enter` | Compile and run |
 | `Ctrl+S` / `Cmd+S` | Save the current source to `localStorage` |
 | `Tab` | Indent |
-| `Esc` | Close the mobile shader library |
+| `Esc` | Close the shader library |
 
-Use **Run** to compile, **Reset** to restore the selected built-in example and **Copy** to copy the
-whole shader source. The library search filters by title, description, category and ID.
+Use **Library** in the top-left corner to browse all examples. The drawer closes with its **×**
+button, with a click on the dimmed background or with `Esc`. **Run** compiles, **Reset** restores
+the selected built-in example and **Copy** copies the whole shader source. The library search
+filters by title, description, category and ID.
 
 ## Shader uniforms
 

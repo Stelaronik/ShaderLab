@@ -29,16 +29,11 @@ extern "C" {
     fn js_editor_goto_line(line: f64);
 }
 
-const MIN_SIDEBAR: f64 = 180.0;
-const MAX_SIDEBAR: f64 = 460.0;
-const MIN_PREVIEW: f64 = 110.0;
 const MIN_EDITOR: f64 = 130.0;
 const MIN_CONSOLE: f64 = 92.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum DragKind {
-    Sidebar,
-    Preview,
     Console,
 }
 
@@ -573,9 +568,7 @@ fn wire_events(app: Rc<RefCell<App>>) {
             };
             app.borrow_mut().load_example(&id, false);
             run_shader(app.clone());
-            if let Some(body) = ui::document().body() {
-                let _ = body.class_list().remove_1("is-sidebar-open");
-            }
+            set_library_open(false);
         });
     }
 
@@ -631,11 +624,21 @@ fn wire_events(app: Rc<RefCell<App>>) {
         ui::set_text("status-text", "Ready");
     });
 
-    // Mobile library drawer.
+    // Shader library drawer.
     ui::on::<web_sys::MouseEvent>(&ui::element("btn-menu"), "click", move |_| {
-        if let Some(body) = ui::document().body() {
-            let _ = body.class_list().toggle("is-sidebar-open");
-        }
+        let open = ui::document()
+            .body()
+            .map(|body| body.class_list().contains("is-sidebar-open"))
+            .unwrap_or(false);
+        set_library_open(!open);
+    });
+
+    ui::on::<web_sys::MouseEvent>(&ui::element("btn-library-close"), "click", move |_| {
+        set_library_open(false);
+    });
+
+    ui::on::<web_sys::MouseEvent>(&ui::element("sidebar-backdrop"), "click", move |_| {
+        set_library_open(false);
     });
 
     // Mouse uniform from the canvas.
@@ -672,9 +675,7 @@ fn wire_events(app: Rc<RefCell<App>>) {
                 drop(state);
                 ui::show_toast("Saved in this browser", false);
             } else if key == "Escape" {
-                if let Some(body) = ui::document().body() {
-                    let _ = body.class_list().remove_1("is-sidebar-open");
-                }
+                set_library_open(false);
             }
         });
     }
@@ -683,22 +684,16 @@ fn wire_events(app: Rc<RefCell<App>>) {
 }
 
 fn install_splitters(app: Rc<RefCell<App>>) {
-    for (id, kind) in [
-        ("split-sidebar", DragKind::Sidebar),
-        ("split-preview", DragKind::Preview),
-        ("split-console", DragKind::Console),
-    ] {
+    {
         let app = app.clone();
-        ui::on::<web_sys::PointerEvent>(&ui::element(id), "pointerdown", move |event| {
+        ui::on::<web_sys::PointerEvent>(&ui::element("split-console"), "pointerdown", move |event| {
             event.prevent_default();
             let mut state = app.borrow_mut();
-            state.drag = Some(kind);
+            state.drag = Some(DragKind::Console);
             state.drag_size = 0.0;
             if let Some(body) = ui::document().body() {
                 let _ = body.class_list().add_1("is-resizing");
-                let _ = body
-                    .class_list()
-                    .toggle_with_force("is-row-resizing", kind != DragKind::Sidebar);
+                let _ = body.class_list().add_1("is-row-resizing");
             }
         });
     }
@@ -706,40 +701,21 @@ fn install_splitters(app: Rc<RefCell<App>>) {
     {
         let app = app.clone();
         ui::on::<web_sys::PointerEvent>(&ui::window(), "pointermove", move |event| {
-            let (kind, size) = {
+            let size = {
                 let mut state = app.borrow_mut();
-                let Some(kind) = state.drag else {
+                if state.drag.is_none() {
                     return;
-                };
-                let size = match kind {
-                    DragKind::Sidebar => {
-                        (event.client_x() as f64).clamp(MIN_SIDEBAR, MAX_SIDEBAR)
-                    }
-                    DragKind::Preview => {
-                        let workspace = ui::element("workspace").get_bounding_client_rect();
-                        (event.client_y() as f64 - workspace.top()).clamp(
-                            MIN_PREVIEW,
-                            (workspace.height() - MIN_EDITOR - MIN_CONSOLE - 10.0).max(MIN_PREVIEW),
-                        )
-                    }
-                    DragKind::Console => {
-                        let workspace = ui::element("workspace").get_bounding_client_rect();
-                        (workspace.bottom() - event.client_y() as f64).clamp(
-                            MIN_CONSOLE,
-                            (workspace.height() - MIN_EDITOR - MIN_PREVIEW - 10.0)
-                                .max(MIN_CONSOLE),
-                        )
-                    }
-                };
+                }
+                let workspace = ui::element("workspace").get_bounding_client_rect();
+                let size = (workspace.bottom() - event.client_y() as f64).clamp(
+                    MIN_CONSOLE,
+                    (workspace.height() - MIN_EDITOR - 10.0).max(MIN_CONSOLE),
+                );
                 state.drag_size = size;
-                (kind, size)
+                size
             };
 
-            match kind {
-                DragKind::Sidebar => set_css_var("--sidebar-w", &format!("{size:.0}px")),
-                DragKind::Preview => set_css_var("--preview-h", &format!("{size:.0}px")),
-                DragKind::Console => set_css_var("--console-h", &format!("{size:.0}px")),
-            }
+            set_css_var("--console-h", &format!("{size:.0}px"));
             js_editor_refresh();
         });
     }
@@ -747,22 +723,17 @@ fn install_splitters(app: Rc<RefCell<App>>) {
     {
         let app = app.clone();
         ui::on::<web_sys::PointerEvent>(&ui::window(), "pointerup", move |_| {
-            let (kind, size) = {
+            let size = {
                 let mut state = app.borrow_mut();
-                let Some(kind) = state.drag else {
+                if state.drag.is_none() {
                     return;
-                };
+                }
                 state.drag = None;
-                (kind, state.drag_size)
+                state.drag_size
             };
 
             if size > 0.0 {
-                let name = match kind {
-                    DragKind::Sidebar => "sidebar",
-                    DragKind::Preview => "preview",
-                    DragKind::Console => "console",
-                };
-                storage::save_panel_size(name, size);
+                storage::save_panel_size("console", size);
             }
 
             if let Some(body) = ui::document().body() {
@@ -937,14 +908,26 @@ fn set_css_var(name: &str, value: &str) {
     }
 }
 
+fn set_library_open(open: bool) {
+    if let Some(body) = ui::document().body() {
+        let _ = body.class_list().toggle_with_force("is-sidebar-open", open);
+    }
+    if let Some(button) = ui::document().get_element_by_id("btn-menu") {
+        let _ = button.set_attribute("aria-expanded", if open { "true" } else { "false" });
+        let label = if open {
+            "Close shader library"
+        } else {
+            "Open shader library"
+        };
+        let _ = button.set_attribute("aria-label", label);
+        let _ = button.set_attribute("title", label);
+    }
+}
+
 fn restore_panel_sizes() {
     if let Some(width) = storage::load_panel_size("sidebar") {
-        let width = width.clamp(MIN_SIDEBAR, MAX_SIDEBAR);
-        set_css_var("--sidebar-w", &format!("{width:.0}px"));
-    }
-    if let Some(height) = storage::load_panel_size("preview") {
-        let height = height.max(MIN_PREVIEW);
-        set_css_var("--preview-h", &format!("{height:.0}px"));
+        let width = width.clamp(220.0, 380.0);
+        set_css_var("--library-w", &format!("{width:.0}px"));
     }
     if let Some(height) = storage::load_panel_size("console") {
         let height = height.max(MIN_CONSOLE);

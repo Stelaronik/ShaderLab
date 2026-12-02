@@ -15,8 +15,9 @@
 <body>
 <div id="app" class="app-shell">
     <header class="topbar">
-        <button id="btn-menu" class="icon-btn menu-btn" type="button" aria-label="Toggle shader library" title="Toggle library">
+        <button id="btn-menu" class="icon-btn menu-btn" type="button" aria-label="Toggle shader library" aria-expanded="false" aria-controls="sidebar" title="Toggle shader library">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+            <span>Library</span>
         </button>
 
         <div class="brand">
@@ -74,7 +75,12 @@
             <div class="sidebar-head">
                 <div class="sidebar-title">
                     <span>Shader Library</span>
-                    <span id="library-count" class="count-chip">21</span>
+                    <span class="sidebar-actions">
+                        <span id="library-count" class="count-chip">21</span>
+                        <button id="btn-library-close" class="icon-btn" type="button" aria-label="Close shader library" title="Close library">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+                        </button>
+                    </span>
                 </div>
                 <label class="search-box" aria-label="Search shaders">
                     <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg>
@@ -88,7 +94,7 @@
             </div>
         </aside>
 
-        <div id="split-sidebar" class="splitter splitter-v" role="separator" aria-orientation="vertical" aria-label="Resize library panel"></div>
+        <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
         <main id="workspace" class="workspace">
             <section id="preview-panel" class="panel preview-panel" aria-label="Shader preview">
@@ -127,8 +133,7 @@
                 </div>
             </section>
 
-            <div id="split-preview" class="splitter splitter-h" role="separator" aria-orientation="horizontal" aria-label="Resize preview panel"></div>
-
+            <div class="editor-column">
             <section class="panel editor-panel" aria-label="WGSL editor">
                 <div class="panel-head">
                     <div class="panel-heading">
@@ -222,7 +227,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f {
                                     <li><kbd>Ctrl</kbd><kbd>Enter</kbd><span>Compile and run</span></li>
                                     <li><kbd>Ctrl</kbd><kbd>S</kbd><span>Save to LocalStorage</span></li>
                                     <li><kbd>Tab</kbd><span>Indent code</span></li>
-                                    <li><kbd>Esc</kbd><span>Close the mobile library</span></li>
+                                    <li><kbd>Esc</kbd><span>Close the shader library</span></li>
                                 </ul>
                                 <p class="muted">Rendering: one fullscreen triangle, one uniform buffer, sRGB surface. Editor: CodeMirror 5 (bundled locally).</p>
                             </div>
@@ -230,6 +235,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f {
                     </div>
                 </div>
             </section>
+            </div>
         </main>
     </div>
 </div>
