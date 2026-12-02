@@ -1,0 +1,6 @@
+/target
+/dist
+/.tools
+.DS_Store
+Thumbs.db
+*.pdb

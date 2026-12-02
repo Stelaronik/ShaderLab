@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Shader Playground — Rust · wgpu · WGSL</title>
+    <meta name="description" content="A browser-based WGSL shader playground powered by Rust, wgpu and WebAssembly.">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#07090e">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 29 27H3Z' fill='none' stroke='%237aa2f7' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='M16 10.5 23.4 24H8.6Z' fill='%23bb9af7' opacity='.55'/%3E%3C/svg%3E">
+    <link data-trunk rel="copy-dir" href="vendor">
+    <link rel="stylesheet" href="vendor/codemirror/codemirror.min.css">
+    <link data-trunk rel="css" href="styles.css">
+</head>
+<body>
+<div id="app" class="app-shell">
+    <header class="topbar">
+        <button id="btn-menu" class="icon-btn menu-btn" type="button" aria-label="Toggle shader library" title="Toggle library">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+        </button>
+
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 32 32">
+                    <defs>
+                        <linearGradient id="logo-gradient" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#7aa2f7"/>
+                            <stop offset="55%" stop-color="#bb9af7"/>
+                            <stop offset="100%" stop-color="#7dcfff"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M16 3 29 27H3Z" fill="none" stroke="url(#logo-gradient)" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M16 10.5 23.4 24H8.6Z" fill="url(#logo-gradient)" opacity=".35"/>
+                    <circle cx="16" cy="19" r="2.2" fill="#c8d6ff"/>
+                </svg>
+            </div>
+            <div class="brand-copy">
+                <h1>Shader Playground</h1>
+                <p>Rust · wgpu · WGSL in the browser</p>
+            </div>
+        </div>
+
+        <div class="toolbar" role="toolbar" aria-label="Shader actions">
+            <button id="btn-run" class="btn btn-primary" type="button" title="Compile and run (Ctrl+Enter)">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5 15 10l-9 5.5Z"/></svg>
+                <span>Run</span>
+                <kbd>Ctrl ↵</kbd>
+            </button>
+            <button id="btn-reset" class="btn" type="button" title="Restore the selected example">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 8.2A6 6 0 1 1 4 12"/><path d="M4.5 3.8v4.5H9"/></svg>
+                <span>Reset</span>
+            </button>
+            <button id="btn-copy" class="btn" type="button" title="Copy the shader source">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/></svg>
+                <span>Copy</span>
+            </button>
+            <button id="btn-hints" class="btn btn-ghost" type="button" title="Open WGSL hints">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M8 7.8a2.1 2.1 0 1 1 3.2 2.1c-.7.4-1.2.9-1.2 1.7"/><path d="M10 14.3v.2"/></svg>
+                <span>Hints</span>
+            </button>
+        </div>
+
+        <div class="topbar-meta">
+            <span id="gpu-badge" class="status-badge is-loading" title="WebGPU status">
+                <span class="status-dot"></span>
+                <span id="gpu-status-text">Starting WebGPU</span>
+            </span>
+            <span class="version-chip">wgpu 30</span>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside id="sidebar" class="sidebar" aria-label="Shader library">
+            <div class="sidebar-head">
+                <div class="sidebar-title">
+                    <span>Shader Library</span>
+                    <span id="library-count" class="count-chip">21</span>
+                </div>
+                <label class="search-box" aria-label="Search shaders">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg>
+                    <input id="library-search" type="search" placeholder="Search shaders…" autocomplete="off" spellcheck="false">
+                </label>
+            </div>
+            <div id="library-list" class="library-list"></div>
+            <div class="sidebar-foot">
+                <span class="offline-dot"></span>
+                <span>Built-in examples · works offline</span>
+            </div>
+        </aside>
+
+        <div id="split-sidebar" class="splitter splitter-v" role="separator" aria-orientation="vertical" aria-label="Resize library panel"></div>
+
+        <main id="workspace" class="workspace">
+            <section id="preview-panel" class="panel preview-panel" aria-label="Shader preview">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <span class="panel-kicker">Preview</span>
+                        <span id="preview-title" class="panel-name">—</span>
+                    </div>
+                    <div class="panel-tools">
+                        <span id="preview-desc" class="panel-desc"></span>
+                        <span id="resolution-badge" class="chip">—</span>
+                        <button id="btn-pause" class="icon-btn" type="button" title="Pause animation" aria-label="Pause animation">
+                            <svg class="icon-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg>
+                            <svg class="icon-play hidden" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5 15 10l-8 5.5Z"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="canvas-wrap">
+                    <canvas id="canvas"></canvas>
+                    <div id="canvas-overlay" class="canvas-overlay">
+                        <div class="overlay-card">
+                            <div id="overlay-spinner" class="spinner"></div>
+                            <h2 id="overlay-title">Starting WebGPU</h2>
+                            <p id="overlay-message">Requesting a GPU adapter…</p>
+                            <a class="overlay-link" href="https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API" target="_blank" rel="noopener">WebGPU browser support</a>
+                        </div>
+                    </div>
+                    <div class="hud">
+                        <span id="hud-time">t 0.00s</span>
+                        <span class="hud-sep">·</span>
+                        <span id="hud-res">—</span>
+                        <span class="hud-sep">·</span>
+                        <span id="fps">— fps</span>
+                    </div>
+                    <div id="paused-chip" class="paused-chip hidden">Paused</div>
+                </div>
+            </section>
+
+            <div id="split-preview" class="splitter splitter-h" role="separator" aria-orientation="horizontal" aria-label="Resize preview panel"></div>
+
+            <section class="panel editor-panel" aria-label="WGSL editor">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <span class="panel-kicker">WGSL</span>
+                        <span id="editor-shader-name" class="panel-name">—</span>
+                        <span id="dirty-dot" class="dirty-dot hidden" title="Source changed since the last successful run"></span>
+                    </div>
+                    <div class="panel-tools">
+                        <span id="editor-lines" class="chip">0 lines</span>
+                        <span id="autosave-state" class="meta-text">Autosave on</span>
+                    </div>
+                </div>
+                <div id="editor-host" class="editor-host"></div>
+            </section>
+
+            <div id="split-console" class="splitter splitter-h" role="separator" aria-orientation="horizontal" aria-label="Resize console panel"></div>
+
+            <section class="panel console-panel" aria-label="Diagnostics">
+                <div class="console-head">
+                    <div class="tabs" role="tablist">
+                        <button class="tab is-active" type="button" data-tab="problems" role="tab">Problems <span id="problem-count" class="tab-count hidden">0</span></button>
+                        <button class="tab" type="button" data-tab="hints" role="tab">Hints</button>
+                        <button class="tab" type="button" data-tab="about" role="tab">About</button>
+                    </div>
+                    <div class="console-meta">
+                        <span id="status-text">Starting up…</span>
+                        <button id="btn-clear" class="text-btn" type="button" title="Clear the problems list">Clear</button>
+                    </div>
+                </div>
+                <div class="console-body">
+                    <div id="pane-problems" class="console-pane" role="tabpanel">
+                        <div class="problem-empty">
+                            <span class="problem-empty-icon">✓</span>
+                            <span>Ready. Press <strong>Run</strong> to compile the shader.</span>
+                        </div>
+                    </div>
+
+                    <div id="pane-hints" class="console-pane hidden" role="tabpanel">
+                        <div class="hint-grid">
+                            <div class="hint-card">
+                                <h3>Built-in uniforms</h3>
+                                <p>The prelude provides one uniform block. Use it from any shader:</p>
+                                <pre><code>u.resolution  // vec2f, pixels
+u.time        // f32, seconds
+u.mouse       // vec2f, 0..1 from bottom-left</code></pre>
+                            </div>
+                            <div class="hint-card">
+                                <h3>UV space and aspect ratio</h3>
+                                <p><code>in.uv</code> goes from 0 to 1. Correct aspect for shapes:</p>
+                                <pre><code>let aspect = u.resolution.x / u.resolution.y;
+let p = (in.uv - 0.5) * vec2f(aspect, 1.0);</code></pre>
+                            </div>
+                            <div class="hint-card">
+                                <h3>Anti-aliased edges</h3>
+                                <p>Turn a distance into a soft edge with <code>smoothstep</code>:</p>
+                                <pre><code>let d = length(p) - 0.3;
+let mask = 1.0 - smoothstep(-0.004, 0.004, d);</code></pre>
+                            </div>
+                            <div class="hint-card">
+                                <h3>Fragment entry point</h3>
+                                <p>Every shader must define <code>fs_main</code> and return a color:</p>
+                                <pre><code>@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4f {
+    return vec4f(in.uv, 0.5, 1.0);
+}</code></pre>
+                            </div>
+                            <div class="hint-card">
+                                <h3>Useful functions</h3>
+                                <p><code>mix(a, b, t)</code> blends, <code>clamp</code> limits, <code>fwidth</code> gives screen-space derivatives, <code>palette(t)</code> returns a color.</p>
+                            </div>
+                            <div class="hint-card">
+                                <h3>Loops need types</h3>
+                                <p>WGSL integer counters are explicit. This is a valid five-step loop:</p>
+                                <pre><code>for (var i: i32 = 0; i &lt; 5; i = i + 1) {
+    // ...
+}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="pane-about" class="console-pane hidden" role="tabpanel">
+                        <div class="about-grid">
+                            <div>
+                                <h3>Shader Playground</h3>
+                                <p>A hands-on WGSL environment built with Rust, <a href="https://wgpu.rs/" target="_blank" rel="noopener">wgpu</a> and WebAssembly. Shaders are compiled and rendered entirely in your browser through WebGPU — no server, no uploads, no network after page load.</p>
+                                <p>Every library example is a complete WGSL module. Open one, change it, press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> and the last working frame stays visible if compilation fails.</p>
+                            </div>
+                            <div>
+                                <h3>Controls</h3>
+                                <ul class="shortcut-list">
+                                    <li><kbd>Ctrl</kbd><kbd>Enter</kbd><span>Compile and run</span></li>
+                                    <li><kbd>Ctrl</kbd><kbd>S</kbd><span>Save to LocalStorage</span></li>
+                                    <li><kbd>Tab</kbd><span>Indent code</span></li>
+                                    <li><kbd>Esc</kbd><span>Close the mobile library</span></li>
+                                </ul>
+                                <p class="muted">Rendering: one fullscreen triangle, one uniform buffer, sRGB surface. Editor: CodeMirror 5 (bundled locally).</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toast-message"></span>
+</div>
+
+<noscript>
+    <div class="noscript">Shader Playground needs JavaScript and WebGPU enabled.</div>
+</noscript>
+
+<script src="vendor/codemirror/codemirror.min.js"></script>
+<script src="vendor/codemirror/mode/clike/clike.min.js"></script>
+<script src="vendor/codemirror/addon/edit/closebrackets.min.js"></script>
+<script src="vendor/codemirror/addon/edit/matchbrackets.min.js"></script>
+<script src="vendor/codemirror/addon/selection/active-line.min.js"></script>
+<script src="vendor/editor.js"></script>
+<link data-trunk rel="rust" data-wasm-opt="z">
+</body>
+</html>

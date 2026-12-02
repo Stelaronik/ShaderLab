@@ -1,0 +1,52 @@
+[package]
+name = "shader-playground"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.87"
+description = "A browser-based WGSL shader playground built with Rust, wgpu and WebAssembly"
+license = "MIT"
+repository = "https://github.com/Stelaronik/ShaderLab"
+keywords = ["wgsl", "wgpu", "wasm", "shader", "webgpu"]
+categories = ["graphics", "wasm"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bytemuck = { version = "1.25.2", features = ["derive"] }
+console_error_panic_hook = "0.1.7"
+js-sys = "0.3.107"
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+wgpu = { version = "30.0.2", default-features = false, features = ["std", "wgsl", "webgpu"] }
+web-sys = { version = "0.3.107", features = [
+    "Clipboard",
+    "CssStyleDeclaration",
+    "DomTokenList",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlButtonElement",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlTextAreaElement",
+    "KeyboardEvent",
+    "Location",
+    "MouseEvent",
+    "Navigator",
+    "Node",
+    "NodeList",
+    "Performance",
+    "PointerEvent",
+    "Storage",
+    "Window",
+] }
+
+[dev-dependencies]
+naga = { version = "30.0.2", features = ["wgsl-in"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
